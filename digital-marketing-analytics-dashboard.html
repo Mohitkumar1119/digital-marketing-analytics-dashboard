@@ -1,0 +1,1412 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Digital Marketing Analytics Dashboard — Working Model</title>
+
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Chart.js via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <!-- Lucide Icons via CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    /* Custom subtle scrollbars & transitions */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.4);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.7);
+    }
+    .fsm-node {
+      transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .fsm-active {
+      transform: translateY(-4px) scale(1.03);
+      box-shadow: 0 12px 28px -6px rgba(79, 70, 229, 0.35);
+    }
+    .fsm-error {
+      transform: translateY(-4px) scale(1.03);
+      box-shadow: 0 12px 28px -6px rgba(245, 158, 11, 0.45);
+    }
+    .fsm-alert {
+      transform: translateY(-4px) scale(1.03);
+      box-shadow: 0 12px 28px -6px rgba(239, 68, 68, 0.4);
+    }
+    input[type="range"] {
+      accent-color: #4f46e5;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased selection:bg-indigo-500 selection:text-white">
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="mobileBackdrop" onclick="toggleMobileSidebar(false)" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-30 hidden lg:hidden"></div>
+
+  <div class="flex min-h-screen w-full overflow-x-hidden">
+    <!-- LEFT SIDEBAR NAVIGATION -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-68 bg-slate-900 text-slate-200 flex flex-col justify-between border-r border-slate-800 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-in-out shrink-0">
+      <div>
+        <!-- Brand Header -->
+        <div class="px-6 py-5 border-b border-slate-800 flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-600/30">
+              <i data-lucide="bar-chart-3" class="w-5 h-5 text-white"></i>
+            </div>
+            <div>
+              <h1 class="text-sm font-bold text-white tracking-tight leading-tight">PulseMetrics BI</h1>
+              <p class="text-[11px] text-slate-400 font-medium">Marketing Analytics v2.6</p>
+            </div>
+          </div>
+          <button onclick="toggleMobileSidebar(false)" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <!-- Navigation Menu -->
+        <nav class="p-4 space-y-1.5">
+          <p class="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2">Analytics Workspace</p>
+
+          <button onclick="switchTab('overview')" id="nav-overview" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors bg-indigo-600 text-white shadow-sm">
+            <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+            <span>Executive Overview</span>
+          </button>
+
+          <button onclick="switchTab('campaigns')" id="nav-campaigns" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors text-slate-300 hover:bg-slate-800 hover:text-white">
+            <i data-lucide="table-2" class="w-4 h-4"></i>
+            <span>Campaign Matrix</span>
+          </button>
+
+          <button onclick="switchTab('simulator')" id="nav-simulator" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors text-slate-300 hover:bg-slate-800 hover:text-white">
+            <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+            <span>Budget Simulator</span>
+          </button>
+
+          <button onclick="switchTab('fsm')" id="nav-fsm" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors text-slate-300 hover:bg-slate-800 hover:text-white">
+            <i data-lucide="git-branch" class="w-4 h-4"></i>
+            <span>Pipeline FSM Demo</span>
+          </button>
+        </nav>
+
+        <!-- Pipeline Status Pill -->
+        <div class="mx-4 mt-4 p-3.5 rounded-xl bg-slate-800/70 border border-slate-700/70">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Warehouse Status</span>
+            <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-400">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              Synced
+            </span>
+          </div>
+          <p class="text-xs text-slate-300 font-mono" id="sidebarSyncTime">Last sync: Today, 06:00 UTC</p>
+          <p class="text-[11px] text-slate-400 mt-1">State: <span id="sidebarFsmState" class="text-indigo-400 font-mono font-semibold">S4: VISUALIZING</span></p>
+        </div>
+      </div>
+
+      <!-- Footer / Theme Toggle -->
+      <div class="p-4 border-t border-slate-800 space-y-3">
+        <button onclick="toggleTheme()" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 transition-colors">
+          <span class="flex items-center gap-2">
+            <i data-lucide="moon" id="themeIcon" class="w-4 h-4 text-amber-400"></i>
+            <span id="themeLabel">Dark Mode</span>
+          </span>
+          <span class="text-[10px] px-2 py-0.5 rounded-md bg-slate-900 text-slate-400 font-mono">Toggle</span>
+        </button>
+        <div class="flex items-center gap-2.5 px-2">
+          <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-500 to-emerald-400 flex items-center justify-center text-xs font-bold text-white">
+            DM
+          </div>
+          <div class="min-w-0">
+            <p class="text-xs font-semibold text-white truncate">Academic Demo Model</p>
+            <p class="text-[11px] text-slate-400 truncate">Star Schema • ELT Ready</p>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT AREA -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- GLOBAL TOP HEADER & FILTER BAR -->
+      <header class="sticky top-0 z-20 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 lg:px-8 py-3.5">
+        <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+          <!-- Left: Mobile Menu + Page Title -->
+          <div class="flex items-center gap-3">
+            <button onclick="toggleMobileSidebar(true)" class="lg:hidden p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
+              <i data-lucide="menu" class="w-5 h-5"></i>
+            </button>
+            <div>
+              <h2 id="pageTitle" class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">Executive Overview</h2>
+              <p id="pageSubtitle" class="text-xs text-slate-500 dark:text-slate-400">Unified cross-channel KPIs, attribution modeling &amp; funnel intelligence</p>
+            </div>
+          </div>
+
+          <!-- Right: Global Filter Controls -->
+          <div class="flex flex-wrap items-center gap-2.5">
+            <!-- Date Range -->
+            <div class="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700">
+              <i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-500 dark:text-slate-400"></i>
+              <select id="globalDateRange" onchange="handleGlobalFilterChange()" class="bg-transparent text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none cursor-pointer">
+                <option value="7d">Last 7 Days</option>
+                <option value="30d" selected>Last 30 Days</option>
+                <option value="90d">Last 90 Days</option>
+                <option value="2026">Full Year 2026</option>
+              </select>
+            </div>
+
+            <!-- Channel Filter -->
+            <div class="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700">
+              <i data-lucide="filter" class="w-3.5 h-3.5 text-slate-500 dark:text-slate-400"></i>
+              <select id="globalChannel" onchange="handleGlobalFilterChange()" class="bg-transparent text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none cursor-pointer">
+                <option value="All">All Channels</option>
+                <option value="Paid Search">Paid Search (Google Ads)</option>
+                <option value="Paid Social">Paid Social (Meta Ads)</option>
+                <option value="Organic SEO">Organic SEO</option>
+                <option value="Email">Email / Lifecycle</option>
+                <option value="LinkedIn B2B">LinkedIn B2B</option>
+              </select>
+            </div>
+
+            <!-- Attribution Model Selector -->
+            <div class="flex items-center gap-1.5 bg-indigo-50 dark:bg-indigo-950/60 px-3 py-1.5 rounded-xl border border-indigo-200 dark:border-indigo-800">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400"></i>
+              <span class="text-[11px] font-medium text-indigo-700 dark:text-indigo-300 hidden sm:inline">Attribution:</span>
+              <select id="globalAttribution" onchange="handleGlobalFilterChange()" class="bg-transparent text-xs font-bold text-indigo-700 dark:text-indigo-300 focus:outline-none cursor-pointer">
+                <option value="Data-Driven" selected>Data-Driven</option>
+                <option value="Last-Click">Last-Click</option>
+                <option value="First-Click">First-Click</option>
+                <option value="Linear">Linear</option>
+                <option value="Time-Decay">Time-Decay</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- MAIN VIEWPORT CONTAINER -->
+      <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1600px] w-full mx-auto">
+
+        <!-- ========================================================= -->
+        <!-- TAB 1: EXECUTIVE OVERVIEW                                 -->
+        <!-- ========================================================= -->
+        <section id="tab-overview" class="tab-section space-y-6">
+          <!-- 6 Executive KPI Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4" id="kpiCardsGrid">
+            <!-- Populated dynamically via JS -->
+          </div>
+
+          <!-- Charts Row: Revenue vs Ad Spend Trend + Channel Comparison -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Dual-Axis Line/Area Chart -->
+            <div class="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-xs">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900 dark:text-white">Revenue vs. Ad Spend Trend</h3>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Dual-axis performance pacing under <span id="trendAttrLabel" class="font-semibold text-indigo-600 dark:text-indigo-400">Data-Driven</span> attribution</p>
+                </div>
+                <span class="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300" id="trendPeriodBadge">30-Day View</span>
+              </div>
+              <div class="relative h-72 w-full">
+                <canvas id="trendChart"></canvas>
+              </div>
+            </div>
+
+            <!-- Channel Comparison Chart (Bar / Doughnut Toggle) -->
+            <div class="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-xs flex flex-col">
+              <div class="flex items-center justify-between gap-2 mb-4">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900 dark:text-white">Channel Performance</h3>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Spend vs. Attributed Revenue</p>
+                </div>
+                <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1">
+                  <button onclick="setChannelChartType('bar')" id="btnChartBar" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-xs transition">Bar</button>
+                  <button onclick="setChannelChartType('doughnut')" id="btnChartDoughnut" class="px-2.5 py-1 text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">Share</button>
+                </div>
+              </div>
+              <div class="relative h-72 w-full flex-1">
+                <canvas id="channelChart"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Row: Full-Funnel Breakdown + Z-Score Anomaly Feed -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Full-Funnel Conversion Breakdown -->
+            <div class="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-xs">
+              <div class="flex items-center justify-between mb-4">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900 dark:text-white">Full-Funnel Conversion Breakdown</h3>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Stage-to-stage progression from Impressions to Closed Conversions</p>
+                </div>
+                <span class="text-xs font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-1 rounded-lg" id="overallFunnelCvr">CVR: 0.00%</span>
+              </div>
+              <div id="funnelContainer" class="space-y-3.5">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+
+            <!-- Z-Score Anomaly & Alert Feed -->
+            <div class="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-xs flex flex-col">
+              <div class="flex items-center justify-between mb-4">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900 dark:text-white">Z-Score Anomaly &amp; Alert Feed</h3>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Rolling 14-day statistical monitoring (|Z| &gt; 2.0)</p>
+                </div>
+                <span class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
+                  <i data-lucide="activity" class="w-3 h-3"></i> Live Guard
+                </span>
+              </div>
+              <div class="space-y-3 flex-1" id="anomalyFeed">
+                <!-- Anomaly 1 -->
+                <div class="p-3.5 rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/60">
+                  <div class="flex items-center justify-between mb-1">
+                    <span class="text-xs font-bold text-rose-700 dark:text-rose-400 flex items-center gap-1.5">
+                      <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i> Paid Social CPA Spike
+                    </span>
+                    <span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-rose-100 dark:bg-rose-900/70 text-rose-700 dark:text-rose-300">Z = +2.41</span>
+                  </div>
+                  <p class="text-xs text-slate-700 dark:text-slate-300">Meta Retargeting CPA increased <strong>+24.2%</strong> above 14-day mean ($37.28 vs $30.02). Creative fatigue detected (Freq: 4.3).</p>
+                </div>
+
+                <!-- Anomaly 2 -->
+                <div class="p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/60">
+                  <div class="flex items-center justify-between mb-1">
+                    <span class="text-xs font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
+                      <i data-lucide="trending-up" class="w-3.5 h-3.5"></i> Paid Search ROAS Surge
+                    </span>
+                    <span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/70 text-emerald-700 dark:text-emerald-300">Z = +2.18</span>
+                  </div>
+                  <p class="text-xs text-slate-700 dark:text-slate-300">Google Non-Brand High-Intent ROAS jumped <strong>+18.4%</strong> following negative keyword cleanup. Headroom to scale budget.</p>
+                </div>
+
+                <!-- Anomaly 3 -->
+                <div class="p-3.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60">
+                  <div class="flex items-center justify-between mb-1">
+                    <span class="text-xs font-bold text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
+                      <i data-lucide="zap" class="w-3.5 h-3.5"></i> LinkedIn B2B CTR Watch
+                    </span>
+                    <span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-900/70 text-amber-700 dark:text-amber-300">Z = -1.85</span>
+                  </div>
+                  <p class="text-xs text-slate-700 dark:text-slate-300">Enterprise ABM Carousel CTR dipped <strong>-11.5%</strong> week-over-week. Recommended action: rotate new case-study ad copy.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TAB 2: CAMPAIGN MATRIX & DIAGNOSTICS                      -->
+        <!-- ========================================================= -->
+        <section id="tab-campaigns" class="tab-section hidden space-y-5">
+          <!-- Toolbar -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-xs flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2.5 flex-1">
+              <div class="relative flex-1 min-w-[220px] max-w-sm">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                <input type="text" id="campaignSearch" oninput="renderCampaignTable()" placeholder="Search campaign name or channel..." class="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <select id="campaignStatusFilter" onchange="renderCampaignTable()" class="px-3 py-2 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none">
+                <option value="All">All Statuses</option>
+                <option value="Scaling">Scaling</option>
+                <option value="Optimal">Optimal</option>
+                <option value="Watch">Watch</option>
+                <option value="Fatigued">Fatigued</option>
+              </select>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <button onclick="openAddCampaignModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition">
+                <i data-lucide="plus" class="w-4 h-4"></i> Add New Campaign
+              </button>
+              <button onclick="exportCampaignsCSV()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition">
+                <i data-lucide="download" class="w-4 h-4"></i> Export CSV
+              </button>
+            </div>
+          </div>
+
+          <!-- Sortable Data Table -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <th class="px-4 py-3.5 cursor-pointer hover:text-indigo-600" onclick="sortCampaigns('name')">Campaign Name ↕</th>
+                    <th class="px-4 py-3.5 cursor-pointer hover:text-indigo-600" onclick="sortCampaigns('channel')">Channel ↕</th>
+                    <th class="px-4 py-3.5 text-right cursor-pointer hover:text-indigo-600" onclick="sortCampaigns('spend')">Spend ↕</th>
+                    <th class="px-4 py-3.5 text-right cursor-pointer hover:text-indigo-600" onclick="sortCampaigns('impressions')">Impr. ↕</th>
+                    <th class="px-4 py-3.5 text-right cursor-pointer hover:text-indigo-600" onclick="sortCampaigns('clicks')">Clicks ↕</th>
+                    <th class="px-4 py-3.5 text-right cursor-pointer hover:text-indigo-600" onclick="sortCampaigns('ctr')">CTR % ↕</th>
+                    <th class="px-4 py-3.5 text-right cursor-pointer hover:text-indigo-600" onclick="sortCampaigns('conversions')">Conv. ↕</th>
+                    <th class="px-4 py-3.5 text-right cursor-pointer hover:text-indigo-600" onclick="sortCampaigns('cac')">CAC ↕</th>
+                    <th class="px-4 py-3.5 text-right cursor-pointer hover:text-indigo-600" onclick="sortCampaigns('revenue')">Attr. Rev ↕</th>
+                    <th class="px-4 py-3.5 text-right cursor-pointer hover:text-indigo-600" onclick="sortCampaigns('roas')">ROAS ↕</th>
+                    <th class="px-4 py-3.5 text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="campaignTableBody" class="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                  <!-- Populated dynamically -->
+                </tbody>
+              </table>
+            </div>
+            <div class="px-4 py-3 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+              <span id="tableCountLabel">Showing 12 campaigns</span>
+              <span>Click any column header to sort • Values reflect active Date Range &amp; Attribution Model</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TAB 3: WHAT-IF BUDGET SIMULATOR                           -->
+        <!-- ========================================================= -->
+        <section id="tab-simulator" class="tab-section hidden space-y-6">
+          <!-- Projected Summary Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4" id="simSummaryCards">
+            <!-- Populated dynamically -->
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Sliders Panel -->
+            <div class="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-xs space-y-5">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900 dark:text-white">Channel Budget Allocation</h3>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Models diminishing marginal returns (α-curve)</p>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button onclick="resetSimulator()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition">Reset</button>
+                  <button onclick="autoOptimizeBudget()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-xs font-semibold text-white shadow-sm transition flex items-center gap-1">
+                    <i data-lucide="wand-2" class="w-3.5 h-3.5"></i> Auto-Optimize
+                  </button>
+                </div>
+              </div>
+
+              <div id="simulatorSliders" class="space-y-4">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+
+            <!-- Current vs Simulated Revenue Chart -->
+            <div class="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-xs flex flex-col">
+              <div class="mb-4">
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white">Current vs. Simulated Revenue by Channel</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Real-time econometric projection accounting for channel saturation</p>
+              </div>
+              <div class="relative h-80 w-full flex-1">
+                <canvas id="simulatorChart"></canvas>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TAB 4: PIPELINE FSM & LIVE DEMO                           -->
+        <!-- ========================================================= -->
+        <section id="tab-fsm" class="tab-section hidden space-y-6">
+          <!-- Controls Bar -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div>
+              <h3 class="text-base font-bold text-slate-900 dark:text-white">6-State Finite State Machine (FSM) Pipeline Visualizer</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Live demonstration of deterministic ELT state transitions, QA retry loops (S2 → S1), and Z-score alerting (S5)</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2.5">
+              <button onclick="runFsmDemo('normal')" id="btnFsmNormal" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition">
+                <i data-lucide="play" class="w-4 h-4"></i> Trigger Live Data Sync
+              </button>
+              <button onclick="runFsmDemo('retry')" id="btnFsmRetry" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold shadow-sm transition">
+                <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Simulate QA Failure (Retry Loop)
+              </button>
+              <button onclick="runFsmDemo('anomaly')" id="btnFsmAnomaly" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-sm transition">
+                <i data-lucide="alert-octagon" class="w-4 h-4"></i> Simulate Anomaly Spike (S5)
+              </button>
+            </div>
+          </div>
+
+          <!-- Visual 6-State FSM Diagram -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 items-stretch">
+              <!-- S0 -->
+              <div id="fsm-S0" class="fsm-node p-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400">S0</span>
+                  <i data-lucide="clock" class="w-4 h-4 text-slate-400"></i>
+                </div>
+                <h4 class="text-sm font-bold text-slate-900 dark:text-white">IDLE</h4>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Awaiting cron or manual sync trigger</p>
+              </div>
+
+              <!-- S1 -->
+              <div id="fsm-S1" class="fsm-node p-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400">S1</span>
+                  <i data-lucide="download-cloud" class="w-4 h-4 text-slate-400"></i>
+                </div>
+                <h4 class="text-sm font-bold text-slate-900 dark:text-white">INGESTING</h4>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Extracting GA4, Ads &amp; CRM APIs</p>
+              </div>
+
+              <!-- S2 -->
+              <div id="fsm-S2" class="fsm-node p-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400">S2</span>
+                  <i data-lucide="shield-check" class="w-4 h-4 text-slate-400"></i>
+                </div>
+                <h4 class="text-sm font-bold text-slate-900 dark:text-white">VALIDATING (QA)</h4>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Nulls, duplicates, PII &amp; ERP check</p>
+              </div>
+
+              <!-- S3 -->
+              <div id="fsm-S3" class="fsm-node p-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400">S3</span>
+                  <i data-lucide="database" class="w-4 h-4 text-slate-400"></i>
+                </div>
+                <h4 class="text-sm font-bold text-slate-900 dark:text-white">TRANSFORMING</h4>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Star Schema &amp; Attribution SQL</p>
+              </div>
+
+              <!-- S4 -->
+              <div id="fsm-S4" class="fsm-node p-4 rounded-2xl border-2 border-indigo-500 bg-indigo-50 dark:bg-indigo-950/50 flex flex-col justify-between fsm-active">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400">S4</span>
+                  <i data-lucide="bar-chart-2" class="w-4 h-4 text-indigo-600 dark:text-indigo-400"></i>
+                </div>
+                <h4 class="text-sm font-bold text-slate-900 dark:text-white">VISUALIZING</h4>
+                <p class="text-[11px] text-slate-600 dark:text-slate-300 mt-1">Live BI charts &amp; interactive filters</p>
+              </div>
+
+              <!-- S5 -->
+              <div id="fsm-S5" class="fsm-node p-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-xs font-mono font-bold text-rose-600 dark:text-rose-400">S5</span>
+                  <i data-lucide="bell-ring" class="w-4 h-4 text-slate-400"></i>
+                </div>
+                <h4 class="text-sm font-bold text-slate-900 dark:text-white">ALERTING</h4>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Z-Score (|Z| &gt; 2.0) anomaly dispatch</p>
+              </div>
+            </div>
+
+            <!-- Transition Legend -->
+            <div class="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600 dark:text-slate-400">
+              <div class="flex flex-wrap items-center gap-4">
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span> Forward Flow: S0 → S1 → S2 → S3 → S4</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> QA Retry Loop: S2 → S1 (Max 3×)</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> Anomaly Breach: S4 → S5 → S0</span>
+              </div>
+              <span class="font-mono font-semibold text-indigo-600 dark:text-indigo-400" id="fsmCurrentBadge">Active State: S4 (VISUALIZING)</span>
+            </div>
+          </div>
+
+          <!-- Live Execution Console -->
+          <div class="bg-slate-950 rounded-2xl border border-slate-800 overflow-hidden shadow-lg">
+            <div class="px-4 py-2.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="w-3 h-3 rounded-full bg-rose-500"></span>
+                <span class="w-3 h-3 rounded-full bg-amber-500"></span>
+                <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+                <span class="ml-2 text-xs font-mono text-slate-400">elt-pipeline-orchestrator.log</span>
+              </div>
+              <button onclick="clearFsmConsole()" class="text-[11px] font-mono text-slate-400 hover:text-white transition">Clear Logs</button>
+            </div>
+            <div id="fsmConsole" class="p-4 h-64 overflow-y-auto font-mono text-xs space-y-1.5 text-slate-300">
+              <div class="text-slate-500">[06:00:01 UTC] System initialized in S0: IDLE. Ready for scheduled ELT pipeline execution.</div>
+              <div class="text-emerald-400">[06:00:14 UTC] Last daily sync completed cleanly. Active state: S4: VISUALIZING.</div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ADD NEW CAMPAIGN MODAL -->
+  <div id="addCampaignModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 w-full max-w-lg p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-bold text-slate-900 dark:text-white">Add New Marketing Campaign</h3>
+        <button onclick="closeAddCampaignModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="addCampaignForm" onsubmit="handleAddCampaign(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Campaign Name</label>
+          <input type="text" id="newCampName" required placeholder="e.g., Q4 Brand Search Expansion" class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Channel</label>
+            <select id="newCampChannel" class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none">
+              <option value="Paid Search">Paid Search</option>
+              <option value="Paid Social">Paid Social</option>
+              <option value="Organic SEO">Organic SEO</option>
+              <option value="Email">Email</option>
+              <option value="LinkedIn B2B">LinkedIn B2B</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Status</label>
+            <select id="newCampStatus" class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none">
+              <option value="Scaling">Scaling</option>
+              <option value="Optimal">Optimal</option>
+              <option value="Watch">Watch</option>
+              <option value="Fatigued">Fatigued</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Spend ($)</label>
+            <input type="number" id="newCampSpend" required min="0" value="8500" class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Impressions</label>
+            <input type="number" id="newCampImpr" required min="1" value="180000" class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Clicks</label>
+            <input type="number" id="newCampClicks" required min="1" value="6400" class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Conversions</label>
+            <input type="number" id="newCampConv" required min="0" value="290" class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none" />
+          </div>
+          <div class="col-span-2">
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Attributed Revenue ($)</label>
+            <input type="number" id="newCampRev" required min="0" value="38500" class="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2.5 pt-2">
+          <button type="button" onclick="closeAddCampaignModal()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm">Add &amp; Recalculate</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- APPLICATION JAVASCRIPT ENGINE                             -->
+  <!-- ========================================================= -->
+  <script>
+    // ---------------------------------------------------------
+    // 1. MASTER DATASET (12 Realistic Digital Marketing Campaigns)
+    // ---------------------------------------------------------
+    const campaigns = [
+      { id: 1,  name: "Google Non-Brand High-Intent",   channel: "Paid Search",  spend: 26500, impressions: 410000, clicks: 21500, sessions: 19800, leads: 2420, conversions: 890, revenue: 121800, status: "Scaling" },
+      { id: 2,  name: "Google Branded Defense",         channel: "Paid Search",  spend: 9800,  impressions: 165000, clicks: 14200, sessions: 13500, leads: 1680, conversions: 640, revenue: 74200,  status: "Optimal" },
+      { id: 3,  name: "Google Shopping PerformanceMax", channel: "Paid Search",  spend: 14200, impressions: 520000, clicks: 16800, sessions: 15200, leads: 1510, conversions: 495, revenue: 63500,  status: "Optimal" },
+      { id: 4,  name: "Meta Advantage+ Prospecting",    channel: "Paid Social",  spend: 24000, impressions: 1450000, clicks: 23200, sessions: 19400, leads: 1850, conversions: 620, revenue: 84600,  status: "Scaling" },
+      { id: 5,  name: "Meta Dynamic Retargeting 30d",   channel: "Paid Social",  spend: 13500, impressions: 680000, clicks: 11200, sessions: 9800,  leads: 920,  conversions: 362, revenue: 44100,  status: "Fatigued" },
+      { id: 6,  name: "Instagram Reels UGC Hooks",      channel: "Paid Social",  spend: 9200,  impressions: 890000, clicks: 14100, sessions: 11900, leads: 980,  conversions: 285, revenue: 35800,  status: "Watch" },
+      { id: 7,  name: "SEO Commercial Product Pages",   channel: "Organic SEO",  spend: 5200,  impressions: 620000, clicks: 31400, sessions: 29800, leads: 2210, conversions: 680, revenue: 88400,  status: "Scaling" },
+      { id: 8,  name: "SEO Editorial Comparison Hub",   channel: "Organic SEO",  spend: 3400,  impressions: 480000, clicks: 19600, sessions: 18400, leads: 1140, conversions: 245, revenue: 31200,  status: "Optimal" },
+      { id: 9,  name: "Klaviyo Abandoned Cart Flow",    channel: "Email",        spend: 1800,  impressions: 95000,  clicks: 8400,  sessions: 7900,  leads: 1420, conversions: 410, revenue: 51800,  status: "Optimal" },
+      { id: 10, name: "Lifecycle Post-Purchase VIP",    channel: "Email",        spend: 2100,  impressions: 120000, clicks: 9100,  sessions: 8600,  leads: 1180, conversions: 335, revenue: 42900,  status: "Scaling" },
+      { id: 11, name: "LinkedIn Enterprise ABM",        channel: "LinkedIn B2B", spend: 16500, impressions: 310000, clicks: 4850,  sessions: 4420,  leads: 640,  conversions: 155, revenue: 62400,  status: "Optimal" },
+      { id: 12, name: "LinkedIn Thought Leadership",    channel: "LinkedIn B2B", spend: 8400,  impressions: 245000, clicks: 3120,  sessions: 2850,  leads: 310,  conversions: 68,  revenue: 24800,  status: "Watch" }
+    ];
+
+    // Date range volume multipliers
+    const dateMultipliers = {
+      '7d':   { scale: 0.24, label: '7-Day View',   points: 7,  unit: 'Day' },
+      '30d':  { scale: 1.00, label: '30-Day View',  points: 10, unit: '3-Day' },
+      '90d':  { scale: 2.95, label: '90-Day View',  points: 12, unit: 'Week' },
+      '2026': { scale: 11.8, label: 'Full Year 2026', points: 12, unit: 'Month' }
+    };
+
+    // Attribution model channel revenue multipliers
+    const attributionWeights = {
+      'Data-Driven': { 'Paid Search': 1.00, 'Paid Social': 1.00, 'Organic SEO': 1.00, 'Email': 1.00, 'LinkedIn B2B': 1.00 },
+      'Last-Click':  { 'Paid Search': 1.22, 'Paid Social': 0.74, 'Organic SEO': 0.92, 'Email': 1.28, 'LinkedIn B2B': 0.72 },
+      'First-Click': { 'Paid Search': 0.80, 'Paid Social': 1.28, 'Organic SEO': 1.18, 'Email': 0.62, 'LinkedIn B2B': 1.32 },
+      'Linear':      { 'Paid Search': 0.96, 'Paid Social': 1.04, 'Organic SEO': 1.05, 'Email': 0.94, 'LinkedIn B2B': 1.06 },
+      'Time-Decay':  { 'Paid Search': 1.14, 'Paid Social': 0.86, 'Organic SEO': 0.95, 'Email': 1.18, 'LinkedIn B2B': 0.85 }
+    };
+
+    const channelColors = {
+      'Paid Search':  '#4f46e5', // Indigo
+      'Paid Social':  '#10b981', // Emerald
+      'Organic SEO':  '#0ea5e9', // Sky
+      'Email':        '#f59e0b', // Amber
+      'LinkedIn B2B': '#8b5cf6'  // Violet
+    };
+
+    // Global State
+    let activeTab = 'overview';
+    let channelChartType = 'bar';
+    let sortField = 'revenue';
+    let sortAsc = false;
+    let trendChartInstance = null;
+    let channelChartInstance = null;
+    let simulatorChartInstance = null;
+    let fsmRunning = false;
+
+    // Simulator Baseline State (30-day channel budgets)
+    const simChannels = [
+      { key: 'Paid Search',  baseSpend: 50500, baseRev: 259500, baseConv: 2025, alpha: 0.78 },
+      { key: 'Paid Social',  baseSpend: 46700, baseRev: 164500, baseConv: 1267, alpha: 0.72 },
+      { key: 'Organic SEO',  baseSpend: 8600,  baseRev: 119600, baseConv: 925,  alpha: 0.65 },
+      { key: 'Email',        baseSpend: 3900,  baseRev: 94700,  baseConv: 745,  alpha: 0.60 },
+      { key: 'LinkedIn B2B', baseSpend: 24900, baseRev: 87200,  baseConv: 223,  alpha: 0.74 }
+    ];
+    let simBudgets = {};
+    simChannels.forEach(c => simBudgets[c.key] = c.baseSpend);
+
+    // ---------------------------------------------------------
+    // 2. FORMATTING HELPERS
+    // ---------------------------------------------------------
+    const fmtCurrency = (val) => '$' + Math.round(val).toLocaleString('en-US');
+    const fmtNumber = (val) => Math.round(val).toLocaleString('en-US');
+    const fmtPct = (val) => val.toFixed(2) + '%';
+    const fmtRoas = (val) => val.toFixed(2) + 'x';
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        info: 'bg-slate-900 text-white border-slate-700',
+        success: 'bg-emerald-600 text-white border-emerald-500',
+        warning: 'bg-amber-500 text-white border-amber-400',
+        error: 'bg-rose-600 text-white border-rose-500'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border shadow-lg text-xs font-semibold flex items-center gap-2 transition-all duration-300 ${colors[type]}`;
+      el.innerHTML = `<span>${message}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+        setTimeout(() => el.remove(), 300);
+      }, 3000);
+    }
+
+    // ---------------------------------------------------------
+    // 3. DATA COMPUTATION ENGINE
+    // ---------------------------------------------------------
+    function getFilteredCampaigns() {
+      const dateKey = document.getElementById('globalDateRange').value;
+      const channelKey = document.getElementById('globalChannel').value;
+      const attrKey = document.getElementById('globalAttribution').value;
+
+      const scale = dateMultipliers[dateKey].scale;
+      const attrMap = attributionWeights[attrKey];
+
+      return campaigns
+        .filter(c => channelKey === 'All' || c.channel === channelKey)
+        .map(c => {
+          const weight = attrMap[c.channel] || 1.0;
+          const spend = c.spend * scale;
+          const impressions = Math.round(c.impressions * scale);
+          const clicks = Math.round(c.clicks * scale);
+          const sessions = Math.round(c.sessions * scale);
+          const leads = Math.round(c.leads * scale);
+          const conversions = Math.round(c.conversions * scale * (0.4 + 0.6 * weight));
+          const revenue = c.revenue * scale * weight;
+
+          const ctr = impressions > 0 ? (clicks / impressions) * 100 : 0;
+          const cac = conversions > 0 ? spend / conversions : 0;
+          const roas = spend > 0 ? revenue / spend : 0;
+
+          return { ...c, spend, impressions, clicks, sessions, leads, conversions, revenue, ctr, cac, roas };
+        });
+    }
+
+    // ---------------------------------------------------------
+    // 4. EXECUTIVE OVERVIEW RENDERING
+    // ---------------------------------------------------------
+    function renderOverview() {
+      const rows = getFilteredCampaigns();
+      const dateKey = document.getElementById('globalDateRange').value;
+      const attrKey = document.getElementById('globalAttribution').value;
+
+      document.getElementById('trendAttrLabel').textContent = attrKey;
+      document.getElementById('trendPeriodBadge').textContent = dateMultipliers[dateKey].label;
+
+      const totals = rows.reduce((acc, r) => {
+        acc.spend += r.spend;
+        acc.revenue += r.revenue;
+        acc.impressions += r.impressions;
+        acc.clicks += r.clicks;
+        acc.sessions += r.sessions;
+        acc.leads += r.leads;
+        acc.conversions += r.conversions;
+        return acc;
+      }, { spend: 0, revenue: 0, impressions: 0, clicks: 0, sessions: 0, leads: 0, conversions: 0 });
+
+      const roas = totals.spend > 0 ? totals.revenue / totals.spend : 0;
+      const cac = totals.conversions > 0 ? totals.spend / totals.conversions : 0;
+      const cvr = totals.sessions > 0 ? (totals.conversions / totals.sessions) * 100 : 0;
+      // Blended MER includes organic halo lift (1.12x)
+      const mer = totals.spend > 0 ? (totals.revenue * 1.12) / totals.spend : 0;
+
+      const kpiData = [
+        { label: 'Total Revenue', value: fmtCurrency(totals.revenue), delta: '+15.4%', positive: true, icon: 'dollar-sign', accent: 'indigo' },
+        { label: 'Total Ad Spend', value: fmtCurrency(totals.spend), delta: '+5.2%', positive: true, icon: 'credit-card', accent: 'slate' },
+        { label: 'Blended ROAS', value: fmtRoas(roas), delta: '+9.6%', positive: true, icon: 'trending-up', accent: 'emerald' },
+        { label: 'Blended CAC', value: fmtCurrency(cac), delta: '-7.1%', positive: true, icon: 'user-check', accent: 'emerald' },
+        { label: 'Conversion Rate', value: fmtPct(cvr), delta: '+0.8%', positive: true, icon: 'target', accent: 'indigo' },
+        { label: 'Blended MER', value: fmtRoas(mer), delta: '+11.2%', positive: true, icon: 'layers', accent: 'amber' }
+      ];
+
+      const grid = document.getElementById('kpiCardsGrid');
+      grid.innerHTML = kpiData.map(k => `
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-xs hover:border-indigo-300 dark:hover:border-indigo-700 transition">
+          <div class="flex items-center justify-between mb-2.5">
+            <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">${k.label}</span>
+            <div class="w-8 h-8 rounded-xl bg-${k.accent}-50 dark:bg-${k.accent}-950/60 flex items-center justify-center text-${k.accent}-600 dark:text-${k.accent}-400">
+              <i data-lucide="${k.icon}" class="w-4 h-4"></i>
+            </div>
+          </div>
+          <div class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">${k.value}</div>
+          <div class="mt-2 flex items-center gap-1.5">
+            <span class="inline-flex items-center text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-400">${k.delta}</span>
+            <span class="text-[11px] text-slate-400">vs prior period</span>
+          </div>
+        </div>
+      `).join('');
+
+      renderTrendChart(totals, dateKey);
+      renderChannelChart(rows);
+      renderFunnel(totals);
+      lucide.createIcons();
+    }
+
+    function renderTrendChart(totals, dateKey) {
+      const ctx = document.getElementById('trendChart').getContext('2d');
+      const cfg = dateMultipliers[dateKey];
+      const labels = [];
+      const revSeries = [];
+      const spendSeries = [];
+
+      const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const wave = [0.86, 0.91, 0.88, 0.96, 1.04, 1.01, 1.09, 1.06, 1.12, 1.15, 1.11, 1.18];
+
+      for (let i = 0; i < cfg.points; i++) {
+        labels.push(dateKey === '2026' ? monthNames[i] : `${cfg.unit} ${i + 1}`);
+        const factor = wave[i % wave.length] / cfg.points;
+        revSeries.push(Math.round(totals.revenue * factor));
+        spendSeries.push(Math.round(totals.spend * factor * (0.94 + (i % 3) * 0.04)));
+      }
+
+      const isDark = document.documentElement.classList.contains('dark');
+      const gridColor = isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(148, 163, 184, 0.2)';
+      const textColor = isDark ? '#94a3b8' : '#64748b';
+
+      if (trendChartInstance) trendChartInstance.destroy();
+      trendChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Attributed Revenue ($)',
+              data: revSeries,
+              borderColor: '#4f46e5',
+              backgroundColor: 'rgba(79, 70, 229, 0.12)',
+              borderWidth: 2.5,
+              fill: true,
+              tension: 0.35,
+              yAxisID: 'y'
+            },
+            {
+              label: 'Ad Spend ($)',
+              data: spendSeries,
+              borderColor: '#10b981',
+              backgroundColor: 'rgba(16, 185, 129, 0.08)',
+              borderWidth: 2,
+              borderDash: [5, 4],
+              fill: false,
+              tension: 0.35,
+              yAxisID: 'y1'
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { position: 'top', labels: { color: textColor, font: { family: 'Inter', size: 11, weight: '600' }, usePointStyle: true } }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: textColor, font: { size: 11 } } },
+            y: {
+              type: 'linear', position: 'left',
+              grid: { color: gridColor },
+              ticks: { color: textColor, font: { size: 11 }, callback: v => '$' + (v >= 1000 ? (v / 1000).toFixed(0) + 'k' : v) }
+            },
+            y1: {
+              type: 'linear', position: 'right',
+              grid: { drawOnChartArea: false },
+              ticks: { color: textColor, font: { size: 11 }, callback: v => '$' + (v >= 1000 ? (v / 1000).toFixed(0) + 'k' : v) }
+            }
+          }
+        }
+      });
+    }
+
+    function setChannelChartType(type) {
+      channelChartType = type;
+      document.getElementById('btnChartBar').className = type === 'bar'
+        ? 'px-2.5 py-1 text-xs font-semibold rounded-lg bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-xs transition'
+        : 'px-2.5 py-1 text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition';
+      document.getElementById('btnChartDoughnut').className = type === 'doughnut'
+        ? 'px-2.5 py-1 text-xs font-semibold rounded-lg bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-xs transition'
+        : 'px-2.5 py-1 text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition';
+      renderChannelChart(getFilteredCampaigns());
+    }
+
+    function renderChannelChart(rows) {
+      const ctx = document.getElementById('channelChart').getContext('2d');
+      const grouped = {};
+      rows.forEach(r => {
+        if (!grouped[r.channel]) grouped[r.channel] = { spend: 0, revenue: 0 };
+        grouped[r.channel].spend += r.spend;
+        grouped[r.channel].revenue += r.revenue;
+      });
+
+      const labels = Object.keys(grouped);
+      const spends = labels.map(l => Math.round(grouped[l].spend));
+      const revs = labels.map(l => Math.round(grouped[l].revenue));
+      const bgColors = labels.map(l => channelColors[l] || '#64748b');
+
+      const isDark = document.documentElement.classList.contains('dark');
+      const gridColor = isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(148, 163, 184, 0.2)';
+      const textColor = isDark ? '#94a3b8' : '#64748b';
+
+      if (channelChartInstance) channelChartInstance.destroy();
+
+      if (channelChartType === 'bar') {
+        channelChartInstance = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [
+              { label: 'Ad Spend ($)', data: spends, backgroundColor: '#94a3b8', borderRadius: 6 },
+              { label: 'Attributed Revenue ($)', data: revs, backgroundColor: '#4f46e5', borderRadius: 6 }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'top', labels: { color: textColor, font: { size: 11, weight: '600' }, usePointStyle: true } } },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: textColor, font: { size: 10 } } },
+              y: { grid: { color: gridColor }, ticks: { color: textColor, font: { size: 11 }, callback: v => '$' + (v >= 1000 ? (v / 1000).toFixed(0) + 'k' : v) } }
+            }
+          }
+        });
+      } else {
+        channelChartInstance = new Chart(ctx, {
+          type: 'doughnut',
+          data: {
+            labels,
+            datasets: [{ data: revs, backgroundColor: bgColors, borderWidth: 2, borderColor: isDark ? '#0f172a' : '#ffffff' }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '64%',
+            plugins: { legend: { position: 'bottom', labels: { color: textColor, font: { size: 11, weight: '600' }, usePointStyle: true } } }
+          }
+        });
+      }
+    }
+
+    function renderFunnel(totals) {
+      const stages = [
+        { name: '1. Impressions',     val: totals.impressions, color: 'bg-indigo-600', width: 100 },
+        { name: '2. Ad Clicks',       val: totals.clicks,      color: 'bg-indigo-500', width: 78 },
+        { name: '3. Engaged Sessions',val: totals.sessions,    color: 'bg-sky-500',    width: 60 },
+        { name: '4. Qualified Leads', val: totals.leads,       color: 'bg-emerald-500',width: 42 },
+        { name: '5. Conversions',     val: totals.conversions, color: 'bg-amber-500',  width: 28 }
+      ];
+
+      const overallCvr = totals.sessions > 0 ? (totals.conversions / totals.sessions) * 100 : 0;
+      document.getElementById('overallFunnelCvr').textContent = `Session-to-Order CVR: ${overallCvr.toFixed(2)}%`;
+
+      const container = document.getElementById('funnelContainer');
+      container.innerHTML = stages.map((s, idx) => {
+        const prevVal = idx > 0 ? stages[idx - 1].val : s.val;
+        const stepRate = idx === 0 ? '100% Top of Funnel' : (prevVal > 0 ? ((s.val / prevVal) * 100).toFixed(1) + '% step-through' : '0.0%');
+        return `
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-slate-800 dark:text-slate-200">${s.name}</span>
+              <div class="flex items-center gap-3">
+                <span class="text-[11px] text-slate-500 dark:text-slate-400">${stepRate}</span>
+                <span class="font-mono font-bold text-slate-900 dark:text-white">${fmtNumber(s.val)}</span>
+              </div>
+            </div>
+            <div class="w-full h-6 bg-slate-100 dark:bg-slate-800 rounded-lg overflow-hidden">
+              <div class="h-full ${s.color} rounded-lg transition-all duration-500 flex items-center justify-end pr-2.5" style="width: ${s.width}%">
+                <span class="text-[10px] font-bold text-white/95">${idx === 0 ? 'Reach' : stepRate.split(' ')[0]}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ---------------------------------------------------------
+    // 5. CAMPAIGN MATRIX TABLE, SORT, ADD & CSV EXPORT
+    // ---------------------------------------------------------
+    function renderCampaignTable() {
+      const search = document.getElementById('campaignSearch').value.toLowerCase();
+      const statusFilter = document.getElementById('campaignStatusFilter').value;
+
+      let rows = getFilteredCampaigns().filter(r => {
+        const matchesSearch = r.name.toLowerCase().includes(search) || r.channel.toLowerCase().includes(search);
+        const matchesStatus = statusFilter === 'All' || r.status === statusFilter;
+        return matchesSearch && matchesStatus;
+      });
+
+      rows.sort((a, b) => {
+        const valA = a[sortField];
+        const valB = b[sortField];
+        if (typeof valA === 'string') return sortAsc ? valA.localeCompare(valB) : valB.localeCompare(valA);
+        return sortAsc ? valA - valB : valB - valA;
+      });
+
+      const badgeStyles = {
+        Scaling:  'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-400 dark:border-emerald-800',
+        Optimal:  'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-400 dark:border-indigo-800',
+        Watch:    'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-400 dark:border-amber-800',
+        Fatigued: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-400 dark:border-rose-800'
+      };
+
+      const tbody = document.getElementById('campaignTableBody');
+      tbody.innerHTML = rows.map(r => `
+        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+          <td class="px-4 py-3 font-semibold text-slate-900 dark:text-white">${r.name}</td>
+          <td class="px-4 py-3">
+            <span class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">
+              <span class="w-2 h-2 rounded-full" style="background:${channelColors[r.channel] || '#64748b'}"></span>
+              ${r.channel}
+            </span>
+          </td>
+          <td class="px-4 py-3 text-right font-mono">${fmtCurrency(r.spend)}</td>
+          <td class="px-4 py-3 text-right font-mono text-slate-600 dark:text-slate-400">${fmtNumber(r.impressions)}</td>
+          <td class="px-4 py-3 text-right font-mono text-slate-600 dark:text-slate-400">${fmtNumber(r.clicks)}</td>
+          <td class="px-4 py-3 text-right font-mono">${fmtPct(r.ctr)}</td>
+          <td class="px-4 py-3 text-right font-mono font-semibold">${fmtNumber(r.conversions)}</td>
+          <td class="px-4 py-3 text-right font-mono">${fmtCurrency(r.cac)}</td>
+          <td class="px-4 py-3 text-right font-mono font-bold text-slate-900 dark:text-white">${fmtCurrency(r.revenue)}</td>
+          <td class="px-4 py-3 text-right font-mono font-bold ${r.roas >= 4 ? 'text-emerald-600 dark:text-emerald-400' : 'text-indigo-600 dark:text-indigo-400'}">${fmtRoas(r.roas)}</td>
+          <td class="px-4 py-3 text-center">
+            <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${badgeStyles[r.status] || badgeStyles.Optimal}">${r.status}</span>
+          </td>
+        </tr>
+      `).join('');
+
+      document.getElementById('tableCountLabel').textContent = `Showing ${rows.length} of ${campaigns.length} campaigns`;
+    }
+
+    function sortCampaigns(field) {
+      if (sortField === field) sortAsc = !sortAsc;
+      else { sortField = field; sortAsc = false; }
+      renderCampaignTable();
+    }
+
+    function openAddCampaignModal() {
+      const modal = document.getElementById('addCampaignModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeAddCampaignModal() {
+      const modal = document.getElementById('addCampaignModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function handleAddCampaign(e) {
+      e.preventDefault();
+      const name = document.getElementById('newCampName').value.trim();
+      const channel = document.getElementById('newCampChannel').value;
+      const status = document.getElementById('newCampStatus').value;
+      const spend = parseFloat(document.getElementById('newCampSpend').value) || 0;
+      const impressions = parseInt(document.getElementById('newCampImpr').value) || 1;
+      const clicks = parseInt(document.getElementById('newCampClicks').value) || 1;
+      const conversions = parseInt(document.getElementById('newCampConv').value) || 0;
+      const revenue = parseFloat(document.getElementById('newCampRev').value) || 0;
+
+      campaigns.unshift({
+        id: Date.now(),
+        name, channel, spend, impressions, clicks,
+        sessions: Math.round(clicks * 0.92),
+        leads: Math.round(conversions * 2.4),
+        conversions, revenue, status
+      });
+
+      closeAddCampaignModal();
+      document.getElementById('addCampaignForm').reset();
+      handleGlobalFilterChange();
+      showToast(`Campaign "${name}" added — KPIs & charts recalculated!`, 'success');
+    }
+
+    function exportCampaignsCSV() {
+      const search = document.getElementById('campaignSearch').value.toLowerCase();
+      const statusFilter = document.getElementById('campaignStatusFilter').value;
+      const rows = getFilteredCampaigns().filter(r =>
+        (r.name.toLowerCase().includes(search) || r.channel.toLowerCase().includes(search)) &&
+        (statusFilter === 'All' || r.status === statusFilter)
+      );
+
+      const headers = ['Campaign Name', 'Channel', 'Spend ($)', 'Impressions', 'Clicks', 'CTR (%)', 'Conversions', 'CAC ($)', 'Attributed Revenue ($)', 'ROAS', 'Status'];
+      const csvLines = [
+        headers.join(','),
+        ...rows.map(r => [
+          `"${r.name.replace(/"/g, '""')}"`,
+          `"${r.channel}"`,
+          Math.round(r.spend),
+          r.impressions,
+          r.clicks,
+          r.ctr.toFixed(2),
+          r.conversions,
+          r.cac.toFixed(2),
+          Math.round(r.revenue),
+          r.roas.toFixed(2),
+          r.status
+        ].join(','))
+      ];
+
+      const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `marketing_campaigns_${document.getElementById('globalDateRange').value}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Filtered campaign table exported as CSV!', 'success');
+    }
+
+    // ---------------------------------------------------------
+    // 6. WHAT-IF BUDGET SIMULATOR (Diminishing Marginal Returns)
+    // ---------------------------------------------------------
+    function renderSimulatorSliders() {
+      const container = document.getElementById('simulatorSliders');
+      container.innerHTML = simChannels.map(c => {
+        const val = simBudgets[c.key];
+        const maxVal = Math.round(c.baseSpend * 2.2);
+        return `
+          <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/70">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full" style="background:${channelColors[c.key]}"></span>
+                ${c.key}
+              </span>
+              <span id="simVal-${c.key.replace(/\s+/g, '')}" class="text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400">${fmtCurrency(val)}</span>
+            </div>
+            <input type="range" min="0" max="${maxVal}" step="500" value="${val}"
+              oninput="updateSimBudget('${c.key}', this.value)"
+              class="w-full h-2 rounded-lg cursor-pointer" />
+            <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+              <span>$0</span>
+              <span>Baseline: ${fmtCurrency(c.baseSpend)}</span>
+              <span>${fmtCurrency(maxVal)}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updateSimBudget(channelKey, newVal) {
+      simBudgets[channelKey] = parseFloat(newVal);
+      document.getElementById(`simVal-${channelKey.replace(/\s+/g, '')}`).textContent = fmtCurrency(simBudgets[channelKey]);
+      calculateSimulator();
+    }
+
+    function resetSimulator() {
+      simChannels.forEach(c => simBudgets[c.key] = c.baseSpend);
+      renderSimulatorSliders();
+      calculateSimulator();
+      showToast('Simulator reset to 30-day baseline budgets.', 'info');
+    }
+
+    function autoOptimizeBudget() {
+      // Shift budget toward higher marginal efficiency channels while keeping total spend constant
+      simBudgets['Paid Search']  = Math.round(50500 * 1.25);
+      simBudgets['Paid Social']  = Math.round(46700 * 0.72);
+      simBudgets['Organic SEO']  = Math.round(8600 * 1.45);
+      simBudgets['Email']        = Math.round(3900 * 1.55);
+      simBudgets['LinkedIn B2B'] = Math.round(24900 * 0.88);
+      renderSimulatorSliders();
+      calculateSimulator();
+      showToast('Budget auto-optimized for maximum marginal ROAS!', 'success');
+    }
+
+    function calculateSimulator() {
+      let totalSpend = 0, totalRev = 0, totalConv = 0;
+      let baseTotalRev = 0;
+      const labels = [], baseRevs = [], simRevs = [];
+
+      simChannels.forEach(c => {
+        const spend = simBudgets[c.key];
+        const ratio = c.baseSpend > 0 ? spend / c.baseSpend : 0;
+        // Diminishing marginal returns power law: Rev = BaseRev * (Spend / BaseSpend)^alpha
+        const projRev = ratio > 0 ? c.baseRev * Math.pow(ratio, c.alpha) : 0;
+        const projConv = ratio > 0 ? c.baseConv * Math.pow(ratio, c.alpha) : 0;
+
+        totalSpend += spend;
+        totalRev += projRev;
+        totalConv += projConv;
+        baseTotalRev += c.baseRev;
+
+        labels.push(c.key);
+        baseRevs.push(Math.round(c.baseRev));
+        simRevs.push(Math.round(projRev));
+      });
+
+      const projRoas = totalSpend > 0 ? totalRev / totalSpend : 0;
+      const projCac = totalConv > 0 ? totalSpend / totalConv : 0;
+      const revLiftPct = baseTotalRev > 0 ? ((totalRev - baseTotalRev) / baseTotalRev) * 100 : 0;
+
+      const cards = [
+        { label: 'Simulated Spend',     val: fmtCurrency(totalSpend), sub: 'Monthly allocation' },
+        { label: 'Projected Revenue',   val: fmtCurrency(totalRev),   sub: `${revLiftPct >= 0 ? '+' : ''}${revLiftPct.toFixed(1)}% vs baseline` },
+        { label: 'Projected ROAS',      val: fmtRoas(projRoas),       sub: 'Diminishing returns' },
+        { label: 'Projected Conv.',     val: fmtNumber(totalConv),    sub: 'Estimated orders' },
+        { label: 'Estimated CAC',       val: fmtCurrency(projCac),    sub: 'Blended cost/order' }
+      ];
+
+      document.getElementById('simSummaryCards').innerHTML = cards.map(card => `
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-xs">
+          <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">${card.label}</p>
+          <p class="text-xl font-extrabold text-slate-900 dark:text-white mt-1">${card.val}</p>
+          <p class="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 mt-1">${card.sub}</p>
+        </div>
+      `).join('');
+
+      const ctx = document.getElementById('simulatorChart').getContext('2d');
+      const isDark = document.documentElement.classList.contains('dark');
+      const gridColor = isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(148, 163, 184, 0.2)';
+      const textColor = isDark ? '#94a3b8' : '#64748b';
+
+      if (simulatorChartInstance) simulatorChartInstance.destroy();
+      simulatorChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: 'Current Baseline Revenue ($)', data: baseRevs, backgroundColor: '#94a3b8', borderRadius: 6 },
+            { label: 'Simulated Projected Revenue ($)', data: simRevs, backgroundColor: '#4f46e5', borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'top', labels: { color: textColor, font: { size: 11, weight: '600' }, usePointStyle: true } } },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: textColor, font: { size: 11 } } },
+            y: { grid: { color: gridColor }, ticks: { color: textColor, font: { size: 11 }, callback: v => '$' + (v >= 1000 ? (v / 1000).toFixed(0) + 'k' : v) } }
+          }
+        }
+      });
+    }
+
+    // ---------------------------------------------------------
+    // 7. PIPELINE FSM LIVE DEMO & EXECUTION CONSOLE
+    // ---------------------------------------------------------
+    function appendFsmLog(msg, colorClass = 'text-slate-300') {
+      const consoleEl = document.getElementById('fsmConsole');
+      const now = new Date().toISOString().split('T')[1].slice(0, 8);
+      const line = document.createElement('div');
+      line.className = colorClass;
+      line.textContent = `[${now} UTC] ${msg}`;
+      consoleEl.appendChild(line);
+      consoleEl.scrollTop = consoleEl.scrollHeight;
+    }
+
+    function clearFsmConsole() {
+      document.getElementById('fsmConsole').innerHTML = '<div class="text-slate-500">Console cleared. Ready for next FSM simulation.</div>';
+    }
+
+    function highlightFsmState(stateId, mode = 'active') {
+      const states = ['S0', 'S1', 'S2', 'S3', 'S4', 'S5'];
+      const names = {
+        S0: 'S0: IDLE', S1: 'S1: INGESTING', S2: 'S2: VALIDATING (QA)',
+        S3: 'S3: TRANSFORMING', S4: 'S4: VISUALIZING', S5: 'S5: ALERTING'
+      };
+
+      states.forEach(s => {
+        const el = document.getElementById(`fsm-${s}`);
+        el.classList.remove('fsm-active', 'fsm-error', 'fsm-alert', 'border-indigo-500', 'bg-indigo-50', 'dark:bg-indigo-950/50', 'border-amber-500', 'bg-amber-50', 'dark:bg-amber-950/50', 'border-rose-500', 'bg-rose-50', 'dark:bg-rose-950/50');
+        el.classList.add('border-slate-200', 'dark:border-slate-700', 'bg-slate-50', 'dark:bg-slate-800/60');
+      });
+
+      const activeEl = document.getElementById(`fsm-${stateId}`);
+      activeEl.classList.remove('border-slate-200', 'dark:border-slate-700', 'bg-slate-50', 'dark:bg-slate-800/60');
+
+      if (mode === 'error') {
+        activeEl.classList.add('fsm-error', 'border-amber-500', 'bg-amber-50', 'dark:bg-amber-950/50');
+      } else if (mode === 'alert') {
+        activeEl.classList.add('fsm-alert', 'border-rose-500', 'bg-rose-50', 'dark:bg-rose-950/50');
+      } else {
+        activeEl.classList.add('fsm-active', 'border-indigo-500', 'bg-indigo-50', 'dark:bg-indigo-950/50');
+      }
+
+      document.getElementById('fsmCurrentBadge').textContent = `Active State: ${names[stateId]}`;
+      document.getElementById('sidebarFsmState').textContent = names[stateId];
+    }
+
+    const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+    async function runFsmDemo(scenario) {
+      if (fsmRunning) return;
+      fsmRunning = true;
+
+      appendFsmLog(`--- Starting FSM Execution (${scenario.toUpperCase()} SCENARIO) ---`, 'text-indigo-400 font-bold');
+
+      highlightFsmState('S0');
+      appendFsmLog('S0 (IDLE): Trigger received. Initializing ELT orchestrator...', 'text-slate-300');
+      await sleep(700);
+
+      highlightFsmState('S1');
+      appendFsmLog('S1 (INGESTING): Fetching incremental payloads from Google Ads, Meta Ads, GA4 & CRM...', 'text-sky-400');
+      await sleep(900);
+
+      highlightFsmState('S2');
+      appendFsmLog('S2 (VALIDATING): Running dbt QA assertions (Freshness, Nulls, Uniqueness, PII Hash)...', 'text-sky-400');
+      await sleep(900);
+
+      if (scenario === 'retry') {
+        highlightFsmState('S2', 'error');
+        appendFsmLog('S2 (QA FAILED): Detected null spend_usd in Meta Ads partition! Triggering retry loop S2 → S1...', 'text-amber-400 font-bold');
+        await sleep(1100);
+
+        highlightFsmState('S1', 'error');
+        appendFsmLog('S1 (RETRY #1): Re-fetching sanitized Meta Ads payload with exponential backoff...', 'text-amber-300');
+        await sleep(950);
+
+        highlightFsmState('S2');
+        appendFsmLog('S2 (VALIDATING): Re-running QA assertions... 100% PASSED (±0.3% ERP variance).', 'text-emerald-400');
+        await sleep(850);
+      } else {
+        appendFsmLog('S2 (QA PASSED): All 4 data quality gates passed cleanly.', 'text-emerald-400');
+        await sleep(600);
+      }
+
+      highlightFsmState('S3');
+      appendFsmLog('S3 (TRANSFORMING): Building Star Schema fact/dimension tables & Position-Based (40/20/40) attribution...', 'text-indigo-300');
+      await sleep(950);
+
+      highlightFsmState('S4');
+      appendFsmLog('S4 (VISUALIZING): Gold-layer tables published. Updating live KPI scorecards and charts.', 'text-emerald-400 font-bold');
+      const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      document.getElementById('sidebarSyncTime').textContent = `Last sync: Today, ${nowStr}`;
+      await sleep(850);
+
+      if (scenario === 'anomaly') {
+        highlightFsmState('S5', 'alert');
+        appendFsmLog('S5 (ALERTING): Statistical breach detected! Paid Social CPA Z-Score = +2.41 (> 2.0 threshold).', 'text-rose-400 font-bold');
+        appendFsmLog('S5 (DISPATCH): Anomaly alert pushed to Executive Feed & Slack #growth-alerts.', 'text-rose-300');
+        showToast('Anomaly Alert Triggered (State S5): Paid Social CPA Z = +2.41', 'error');
+        await sleep(1200);
+        appendFsmLog('Cycle complete. Awaiting analyst acknowledgement to reset S5 → S0.', 'text-slate-400');
+      } else {
+        appendFsmLog('Z-Score check normal (|Z| <= 2.0). Dashboard remains live in S4: VISUALIZING.', 'text-emerald-400');
+        showToast('Live Data Sync Completed Successfully!', 'success');
+      }
+
+      fsmRunning = false;
+    }
+
+    // ---------------------------------------------------------
+    // 8. NAVIGATION, THEME & INITIALIZATION
+    // ---------------------------------------------------------
+    function switchTab(tabId) {
+      activeTab = tabId;
+      document.querySelectorAll('.tab-section').forEach(s => s.classList.add('hidden'));
+      document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.className = 'nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors text-slate-300 hover:bg-slate-800 hover:text-white';
+      });
+      document.getElementById(`nav-${tabId}`).className = 'nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors bg-indigo-600 text-white shadow-sm';
+
+      const titles = {
+        overview:  ['Executive Overview', 'Unified cross-channel KPIs, attribution modeling & funnel intelligence'],
+        campaigns: ['Campaign Matrix & Diagnostics', 'Searchable, sortable campaign ledger with live entry & CSV export'],
+        simulator: ['What-If Budget Simulator', 'Project revenue & ROAS with diminishing marginal returns'],
+        fsm:       ['Pipeline FSM & Live Demo', 'Interactive 6-state Finite State Machine ELT orchestrator']
+      };
+      document.getElementById('pageTitle').textContent = titles[tabId][0];
+      document.getElementById('pageSubtitle').textContent = titles[tabId][1];
+
+      toggleMobileSidebar(false);
+
+      if (tabId === 'overview') renderOverview();
+      if (tabId === 'campaigns') renderCampaignTable();
+      if (tabId === 'simulator') calculateSimulator();
+      lucide.createIcons();
+    }
+
+    function handleGlobalFilterChange() {
+      renderOverview();
+      renderCampaignTable();
+    }
+
+    function toggleMobileSidebar(open) {
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('mobileBackdrop');
+      if (open) {
+        sidebar.classList.remove('-translate-x-full');
+        backdrop.classList.remove('hidden');
+      } else {
+        sidebar.classList.add('-translate-x-full');
+        backdrop.classList.add('hidden');
+      }
+    }
+
+    function toggleTheme() {
+      const html = document.documentElement;
+      const isDark = html.classList.toggle('dark');
+      document.getElementById('themeLabel').textContent = isDark ? 'Light Mode' : 'Dark Mode';
+      document.getElementById('themeIcon').setAttribute('data-lucide', isDark ? 'sun' : 'moon');
+      lucide.createIcons();
+      renderOverview();
+      calculateSimulator();
+    }
+
+    // Boot application on load
+    window.addEventListener('DOMContentLoaded', () => {
+      renderSimulatorSliders();
+      renderOverview();
+      renderCampaignTable();
+      calculateSimulator();
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
